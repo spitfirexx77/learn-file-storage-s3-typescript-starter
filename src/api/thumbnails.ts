@@ -4,6 +4,8 @@ import { getVideo, updateVideo } from "../db/videos";
 import type { ApiConfig } from "../config";
 import type { BunRequest } from "bun";
 import { BadRequestError, NotFoundError, UserForbiddenError } from "./errors";
+import path from "path";
+import { mediaTypeToExt } from "./assets";
 
 const MAX_UPLOAD_SIZE = 10 << 20;
 
@@ -29,22 +31,25 @@ export async function handlerUploadThumbnail(cfg: ApiConfig, req: BunRequest) {
     throw new BadRequestError("Thumbnail size too large");
   }
 
-  const mediaType = thumbnail.type;
-
-  const base64 = Buffer.from(await thumbnail.arrayBuffer()).toString("base64");
-  const dataUrl = `data:${mediaType};base64,${base64}`;
-
   const video = getVideo(cfg.db, videoId);
 
   if (!video) {
     throw new NotFoundError("Video not found");
   }
-  
+
   if (video.userID !== userID) {
     throw new UserForbiddenError("Forbidden action");
   }
 
-  video.thumbnailURL = dataUrl;
+  if (!["image/png", "image/jpeg"].includes(thumbnail.type)) {
+    throw new BadRequestError("Unsupported image type");
+  }
+
+  const fileName = `${videoId}${mediaTypeToExt(thumbnail.type)}`;
+  const dataUrl = path.join(cfg.assetsRoot, fileName);
+  await Bun.write(dataUrl, thumbnail);
+
+  video.thumbnailURL = `http://localhost:${cfg.port}/assets/${fileName}`;
 
   updateVideo(cfg.db, video);
 
