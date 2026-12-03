@@ -6,6 +6,7 @@ import type { BunRequest } from "bun";
 import { BadRequestError, NotFoundError, UserForbiddenError } from "./errors";
 import path from "path";
 import { mediaTypeToExt } from "./assets";
+import { randomBytes } from "crypto";
 
 const MAX_UPLOAD_SIZE = 10 << 20;
 
@@ -45,7 +46,7 @@ export async function handlerUploadThumbnail(cfg: ApiConfig, req: BunRequest) {
     throw new BadRequestError("Unsupported image type");
   }
 
-  const fileName = `${videoId}${mediaTypeToExt(thumbnail.type)}`;
+  const fileName = `${randomBytes(32).toString("base64url")}${mediaTypeToExt(thumbnail.type)}`;
   const dataUrl = path.join(cfg.assetsRoot, fileName);
   await Bun.write(dataUrl, thumbnail);
 
